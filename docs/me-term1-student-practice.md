@@ -22,11 +22,49 @@ Add dedicated batch/source/resource tables through reversible migrations, foreig
 
 ## Execution plan
 
-- [ ] Commit this design before implementation.
-- [ ] Implement backend/private download and verification tools plus importer/security tests; exercise tests before UI work.
-- [ ] Implement Gemini UI against the fixed props contract, frontend checks and desktop/mobile evidence.
-- [ ] Download/verify all allowlisted originals, inspect representative PDF/audio per grade; report exact publishable/quarantine totals privately.
-- [ ] Run affected tests and guardrails, review diff, commit/push same branch, open one PR with commands/paths/SHA.
-- [ ] Hand off to existing tester/security review chain, with merge/deployment/staging-import prerequisites explicit.
+- [x] Commit this design before implementation (883ac8035).
+- [x] Implement backend/private download and verification tools plus importer/security tests; exercise tests before UI work.
+- [x] Implement Gemini UI against the fixed props contract, frontend checks and desktop/mobile evidence.
+- [x] Attempt every allowlisted original and inspect representative PDF/audio per grade; preserve/report exact verified and quarantined totals privately.
+- [x] Run affected tests and guardrails, review diff; publish the same branch/PR with commands/paths/SHA in the card handoff.
+- [ ] Downstream tester full suite, independent security review, boss merge/deployment confirmation, then staged import and real student smoke (not performed by dev).
 
 Global constraints: Laravel 13/PHP 8.4/Inertia 3/Vue 3/Tailwind 3; reuse Ui* components, escape text, no added dependencies. English code/comments/commits, Vietnamese UI/PR. No coding-agent commit/push/merge/deploy/Docker/full-suite/secret access or writes outside worktree. Smallest complete change; preserve validation/security/tests. No OCR, generated questions, assignments, scores, orders or parent messages.
+
+## Backend command usage
+
+Preparation is offline/read-only by default. These commands are for the maintainer; preparation downloads only with `--download`, while import never downloads. Keep discovery JSON and original bytes out of Git. The output directory must be private and outside Git, or under ignored `storage/app/me-practice-prepared`. Downloads checkpoint each original, preserve content pins and retry at most twice. A changed pinned original requires manual investigation; it is never silently repinned.
+
+```bash
+MANIFEST=/home/menglish/.hermes/profiles/dev/discovery/t_fa4c0857/manifest.json
+RELATIONSHIPS=/home/menglish/.hermes/profiles/dev/discovery/t_fa4c0857/relationships.json
+PREPARED_DIR="$PWD/storage/app/me-practice-prepared"
+python3 scripts/me_term1_prepare.py --manifest "$MANIFEST" --relationships "$RELATIONSHIPS"
+# Explicit private download, only when the maintainer is ready:
+python3 scripts/me_term1_prepare.py --manifest "$MANIFEST" --relationships "$RELATIONSHIPS" --download --output "$PREPARED_DIR"
+```
+
+The private `report.json` records all 75 pair outcomes, exact failed Drive IDs, per-grade student PDF excerpts/audio metadata (or explicit pending inspection), and `inventory_sha256`. Independently record that SHA256 before importing. No OCR is performed. PDF parsing uses installed `pdfinfo`/`pdftotext`, or the existing Composer `smalot/pdfparser` via PHP. Without a reader, PDF originals stay pending. Host preparation requires Python 3; MP3 validation there requires `ffmpeg` and `ffprobe`, including a full decode. Missing host validators leave originals pending. The preparation tool remains standalone and is not invoked by the importer.
+
+The import runtime uses PHP only, with existing fileinfo/ZipArchive support; it needs neither Python nor ffmpeg. It independently pins the discovery manifest (`036c039c8ef3b897f35cc901cc3e0629c098cebb6f7801a06029f861d612425a`) and relationships (`0043bda1d668d40adc35f39560ac960be56ca158e6b78ba6eb7e160d0ed89db2`), checks exact 534-member membership, approved path/role/pair mapping, generated filenames, containment and every symlink ancestor, original SHA256 and receipt byte count, declared size, fileinfo MIME and signatures. Office ZIPs are inspected structurally with bounded entry sizes and CRC checks without extraction or execution.
+
+Trust contract: the operator must finish trusted host preparation, review its private report, and independently record the SHA256 of that exact `inventory.json` before transfer/import. The explicitly supplied `--inventory-sha256` authenticates the receipt, including preparation statuses and technical inspections. PHP trusts the receipt's full PDF parsing and MP3 decoding only for the exact unchanged bytes whose SHA256/size/signature it independently checks; it does not repeat parsing or decoding. Never import an arbitrary receipt or derive the trusted pin automatically from untrusted input at import time. An unpinned/mismatched receipt aborts verification; missing, failed and pending statuses never upgrade to valid during import. Invalid files marked valid abort verification; invalid quarantined files remain private with validation errors. Technical inspection does not certify listening correspondence or academic correctness. No dependency or image change is added.
+
+```bash
+# Replace PINNED_SHA256 with the recorded inventory hash. No network or persistent writes:
+php artisan me-exams:import "$PREPARED_DIR" --manifest "$MANIFEST" --relationships "$RELATIONSHIPS" --inventory-sha256=PINNED_SHA256 --batch=me-term1-2026
+# Explicit apply, local/testing/staging only. Report path must be absolute under this private disk:
+php artisan me-exams:import "$PREPARED_DIR" --manifest "$MANIFEST" --relationships "$RELATIONSHIPS" --inventory-sha256=PINNED_SHA256 --batch=me-term1-2026 --apply --report="$PWD/storage/app/me-practice/reports/import.json"
+php artisan me-exams:import --unpublish --batch=me-term1-2026
+php artisan me-exams:import --unpublish --batch=me-term1-2026 --apply --report="$PWD/storage/app/me-practice/reports/unpublish.json"
+```
+
+All 534 provenance records are retained, including missing/failed originals; any bytes present are preserved privately even when quarantined. Only exact technically valid student pairs publish. A batch pins one inventory hash; changed inventories require a new batch name. An existing Drive ID is immutable: identical originals are reused without changing their owning batch, and changed hashes/roles/statuses conflict. A new batch cannot publish another batch's sources. Unpublishing keeps source/resource records and cannot be reversed by rerunning import. Normal failures roll back DB writes and remove only newly generated blobs; a process kill may leave unreferenced private blobs requiring operator cleanup. File-cache locking assumes the repository's shared local storage on one deployment host.
+
+Targeted verification (run through the repository's PHP 8.4 image on this host; the full PHP suite is reserved for tester):
+
+```bash
+PYTHONDONTWRITEBYTECODE=1 python3 -m unittest discover -s scripts/tests -p 'test_me_term1_prepare.py'
+php artisan test tests/Unit/MePreparedInventoryTest.php tests/Feature/MePracticePortalTest.php tests/Feature/MePracticeImportTest.php
+vendor/bin/pint --test app/Console/Commands/ImportMeExamsCommand.php app/Http/Controllers/StudentPracticeResourceController.php app/Models/MePracticeBatch.php app/Models/MePracticeSource.php app/Models/MePracticeResource.php app/Services/MePractice database/migrations/2026_12_22_090000_create_me_practice_tables.php tests/Feature/MePracticePortalTest.php tests/Feature/MePracticeImportTest.php tests/Unit/MePreparedInventoryTest.php scripts/me_term1_pdf.php
+```

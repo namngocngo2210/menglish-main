@@ -56,6 +56,16 @@ const scoreText = (score) => Number(score).toLocaleString('vi-VN', { maximumFrac
     <!-- Khung điện thoại -->
     <div class="relative mx-auto my-4 flex min-h-[844px] max-w-[430px] flex-col overflow-hidden rounded-3xl border border-surface-container-highest bg-surface-container-low pb-24 shadow-2xl md:min-h-0 md:max-w-4xl md:pb-6 md:shadow-sm">
         <PortalTopHeader :student="student" title="Luyện tập" />
+        <div v-if="can('portal.student')" class="px-4 pt-4">
+            <UiButton
+                :href="route('portal.student.me-practice')"
+                icon="headphones"
+                variant="secondary"
+                class="min-h-11 w-full justify-center"
+            >
+                Ôn tập ME kỳ 1 · Lớp 1–5
+            </UiButton>
+        </div>
 
         <div class="w-full flex-1 space-y-4 overflow-y-auto p-4">
             <!-- Khối & năm học -->

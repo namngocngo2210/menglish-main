@@ -393,6 +393,12 @@ Route::middleware('auth')->group(function () {
     // Flow 4: Cổng Phụ huynh & Học sinh (7 Màn hình) & Cổng Giáo viên chấm bài
     // ─────────────────────────────────────────────
     Route::prefix('portal')->name('portal.')->group(function () {
+        Route::middleware('can:portal.student')->group(function () {
+            Route::get('/me-practice', [\App\Http\Controllers\StudentPracticeResourceController::class, 'index'])->name('student.me-practice');
+            Route::get('/me-practice/{resource}/pdf', [\App\Http\Controllers\StudentPracticeResourceController::class, 'pdf'])->whereNumber('resource')->name('student.me-practice.pdf');
+            Route::get('/me-practice/{resource}/audio', [\App\Http\Controllers\StudentPracticeResourceController::class, 'audio'])->whereNumber('resource')->name('student.me-practice.audio');
+        });
+
         // Step 1: Mobile App Shell
         Route::get('/app-shell', [StudentPortalController::class, 'appShell'])->name('app-shell');
 
