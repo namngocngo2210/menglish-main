@@ -62,6 +62,15 @@ return [
 
     'disks' => [
 
+        // Dedicated private local originals, independent of R2 and generic upload routes.
+        'me_practice' => [
+            'driver' => 'local',
+            'root' => storage_path('app/me-practice'),
+            'visibility' => 'private',
+            'serve' => false,
+            'throw' => true,
+        ],
+
         // Ba disk chứa file người dùng tải lên: 'local' (riêng tư), 'public' (xem qua /storage/...),
         // 'uploads' (xem qua /uploads/..., thay cho thư mục public/uploads cũ). UPLOAD_STORAGE=r2 chuyển
         // cả ba sang Cloudflare R2 (mỗi disk một thư mục trong bucket), code gọi tên disk giữ nguyên.
