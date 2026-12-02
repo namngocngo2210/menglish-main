@@ -14,6 +14,7 @@ use Tests\TestCase;
  * với quyền admin để phát hiện trang chưa hoàn thiện (404/500) hoặc chặn nhầm
  * quyền admin (403). Redirect 3xx được chấp nhận (trang yêu cầu chọn học viên,
  * đăng nhập lại khi đã đăng nhập...).
+ * ME practice is student-only: its exact list route must deny the unlinked admin.
  */
 class AllRoutesSmokeTest extends TestCase
 {
@@ -35,6 +36,7 @@ class AllRoutesSmokeTest extends TestCase
         $broken = [];
         $redirects = [];
         $ok = 0;
+        $expectedDenials = 0;
 
         foreach (Route::getRoutes() as $route) {
             if (! in_array('GET', $route->methods(), true)) {
@@ -48,6 +50,15 @@ class AllRoutesSmokeTest extends TestCase
 
             $url = '/'.preg_replace('#^/#', '', $uri);
             $response = $this->actingAs($admin)->get($url);
+
+            // Only this exact student-only route may deny the unlinked admin.
+            if ($route->getName() === 'portal.student.me-practice' && $route->uri() === 'portal/me-practice') {
+                $response->assertForbidden();
+                $expectedDenials++;
+
+                continue;
+            }
+
             $status = $response->baseResponse->getStatusCode();
 
             if ($status >= 200 && $status < 300) {
@@ -68,6 +79,8 @@ class AllRoutesSmokeTest extends TestCase
             $broken ? "BROKEN:\n".implode("\n", $broken) : ''
         ));
 
+        // Fail if route enumeration ever stops exercising the expected denial.
+        $this->assertSame(1, $expectedDenials, 'The ME practice route must be exercised and deny the unlinked admin exactly once.');
         $this->assertSame([], $broken, count($broken).' route GET bị lỗi (xem chi tiết ở output).');
     }
 }

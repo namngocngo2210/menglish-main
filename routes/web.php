@@ -49,6 +49,7 @@ use App\Http\Controllers\SessionFeedbackController;
 use App\Http\Controllers\StaffImportController;
 use App\Http\Controllers\StaffReportController;
 use App\Http\Controllers\StudentPortalController;
+use App\Http\Controllers\StudentPracticeResourceController;
 use App\Http\Controllers\StudentAccountController;
 use App\Http\Controllers\StudentProfileController;
 use App\Http\Controllers\StaffAttendanceController;
@@ -394,9 +395,9 @@ Route::middleware('auth')->group(function () {
     // ─────────────────────────────────────────────
     Route::prefix('portal')->name('portal.')->group(function () {
         Route::middleware('can:portal.student')->group(function () {
-            Route::get('/me-practice', [\App\Http\Controllers\StudentPracticeResourceController::class, 'index'])->name('student.me-practice');
-            Route::get('/me-practice/{resource}/pdf', [\App\Http\Controllers\StudentPracticeResourceController::class, 'pdf'])->whereNumber('resource')->name('student.me-practice.pdf');
-            Route::get('/me-practice/{resource}/audio', [\App\Http\Controllers\StudentPracticeResourceController::class, 'audio'])->whereNumber('resource')->name('student.me-practice.audio');
+            Route::get('/me-practice', [StudentPracticeResourceController::class, 'index'])->name('student.me-practice');
+            Route::get('/me-practice/{resource}/pdf', [StudentPracticeResourceController::class, 'pdf'])->whereNumber('resource')->name('student.me-practice.pdf');
+            Route::get('/me-practice/{resource}/audio', [StudentPracticeResourceController::class, 'audio'])->whereNumber('resource')->name('student.me-practice.audio');
         });
 
         // Step 1: Mobile App Shell
